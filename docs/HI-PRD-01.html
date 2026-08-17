@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<!-- 1. Core -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+
+<!-- 2. SEO -->
+<title>The Harvest Instrument · Techne</title>
+<meta name="description" content="Product requirements and technical specification for the Harvest Instrument: turning the spoken record of a gathering into commons memory. HI-PRD-01 v0.2.">
+
+<!-- 5. Mode flash prevention. On the estate this reads localStorage('techne-mode');
+     in this preview the mode is held in memory only and follows the device by default. -->
+<script>
+  (function(){var m=(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+  document.documentElement.setAttribute('data-mode',m)})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  /* ------------------------------------------------------------------
+     Techne design tokens · v4 (techne.coop/design-system, read 2026-08-17)
+     The names are the contract; no component reaches past a token.
+  ------------------------------------------------------------------ */
+  [data-mode="dark"] {
+    --bg: #0F0F12; --inset: #08080A; --surface: #16161B; --raised: #232329;
+    --line: #2A2A30; --rule: #3A3A42;
+    --blue: #6A8AC4; --blue-text: #97B5E8;
+    --ember: #C4956A; --ember-text: #D4A57A;
+    --heading: #E8E4DF; --text: #CFCBC4; --muted: #8A857E; --faint: #5A554F;
+    --ok: #6A9A6A; --info: #6A8AC4; --warn: #C46A6A;
+  }
+  [data-mode="light"] {
+    --bg: #F7F5F0; --inset: #EBE7DF; --surface: #FCFBF8; --raised: #FEFDFB;
+    --line: #D8D3C8; --rule: #9A958A;
+    --blue: #4A6FB0; --blue-text: #39588F;
+    --ember: #8A6A4A; --ember-text: #6F5436;
+    --heading: #1A1A1F; --text: #2E2C28; --muted: #646058; --faint: #A39E92;
+    --ok: #4A7A4A; --info: #4A6FB0; --warn: #A84A4A;
+  }
+  :root {
+    --serif: "Libre Baskerville", Georgia, serif;
+    --mono: "IBM Plex Mono", "SF Mono", Menlo, monospace;
+    --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--serif);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 16px;
+    transition: background-color .25s, color .25s;
+  }
+
+  .wrap {
+    width: 100%; max-width: 70rem; margin-inline: auto;
+    padding-block: clamp(var(--s5), 3.5vw, var(--s7));
+    padding-inline: clamp(var(--s4), 3vw, var(--s6));
+  }
+  p, .prose { max-width: 68ch; }
+
+  /* Topbar echo (document form, not the injected estate bar) */
+  .bar {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 14px; border-bottom: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+    flex-wrap: wrap; gap: 8px;
+  }
+  .bar .mark { color: var(--ember-text); font-weight: 500; }
+  .mode-toggle {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 2px;
+    padding: 5px 12px; cursor: pointer;
+  }
+  .mode-toggle:hover { border-color: var(--blue); color: var(--blue-text); }
+  .mode-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* Document head */
+  header.doc { padding: 44px 0 30px; }
+  .kicker {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+    color: var(--ember-text); margin-bottom: 14px;
+  }
+  h1 {
+    font-family: Georgia, var(--serif);
+    font-size: clamp(28px, 4.6vw, 40px); font-weight: 400;
+    color: var(--heading); line-height: 1.18; max-width: 24ch;
+  }
+  .subtitle {
+    margin-top: 12px; font-style: italic; color: var(--muted);
+    font-size: 17px; max-width: 58ch;
+  }
+  .doc-meta {
+    margin-top: 26px; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(190px,100%), 1fr));
+    gap: var(--s3);
+  }
+  .doc-meta > div {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+  }
+  .doc-meta .k { display: block; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .1em; color: var(--faint); margin-bottom: 4px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .03em;
+  }
+  .badge::before { content: ""; width: 7px; height: 7px; }
+  .badge.info { color: var(--info); } .badge.info::before { background: var(--info); }
+  .badge.ok { color: var(--ok); } .badge.ok::before { background: var(--ok); }
+  .badge.warn { color: var(--warn); } .badge.warn::before { background: var(--warn); }
+  .badge.role { color: var(--ember-text); } .badge.role::before { background: var(--ember); }
+
+  /* Sections */
+  section { padding-top: 46px; }
+  .sec-label {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--faint);
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .sec-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h2 {
+    font-family: Georgia, var(--serif); font-weight: 400;
+    font-size: 26px; color: var(--heading); margin-bottom: 14px;
+  }
+  h3 {
+    font-family: var(--serif); font-weight: 700; font-size: 17px;
+    color: var(--heading); margin: 26px 0 8px;
+  }
+  p { margin-bottom: 13px; }
+  p.lede { font-size: 17.5px; }
+  strong { font-weight: 700; color: var(--heading); }
+  a { color: var(--blue-text); }
+
+  .frame-note {
+    border-left: 2px solid var(--ember);
+    background: var(--surface);
+    padding: 12px 18px; margin: 20px 0; border-radius: 0 2px 2px 0;
+    font-size: 14.5px; color: var(--muted); max-width: 68ch;
+  }
+  .frame-note .fn {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ember-text);
+    display: block; margin-bottom: 5px;
+  }
+
+  /* Requirements */
+  .req {
+    display: grid; grid-template-columns: 84px 1fr; gap: 0 18px;
+    border-top: 1px solid var(--line); padding: 12px 0; max-width: 74ch;
+  }
+  .req:last-of-type { border-bottom: 1px solid var(--line); }
+  .req .id { font-family: var(--mono); font-size: 12px; color: var(--blue-text); padding-top: 3px; }
+  .req .body { font-size: 15px; }
+  .req .body b { font-weight: 700; color: var(--heading); }
+  @media (max-width: 560px){ .req { grid-template-columns: 1fr; gap: 4px; } }
+
+  table {
+    border-collapse: collapse; width: 100%; margin: 14px 0 22px;
+    font-size: 13.5px; font-family: var(--mono); line-height: 1.55;
+  }
+  th {
+    text-align: left; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--faint); font-weight: 600; padding: 8px 12px 8px 0;
+    border-bottom: 1px solid var(--rule);
+    background: transparent;
+  }
+  td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.key { color: var(--ember-text); white-space: nowrap; }
+  .serif-cell { font-family: var(--serif); font-size: 14.5px; }
+
+  code {
+    font-family: var(--mono); font-size: .85em; color: var(--ember-text);
+    background: var(--surface); border: 1px solid var(--line);
+    padding: 1px 5px; border-radius: 2px;
+  }
+  pre {
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
+    color: var(--text);
+    background: var(--inset); border: 1px solid var(--line);
+    border-radius: 2px; padding: 16px 20px; overflow-x: auto; margin: 16px 0 22px;
+  }
+
+  /* Witness line — signature device */
+  .witness {
+    display: grid; grid-template-columns: 1fr 1fr; margin: 22px 0;
+    border: 1px solid var(--line); border-radius: 2px; background: var(--surface);
+    overflow: hidden;
+  }
+  .witness > div { padding: 16px 20px; }
+  .witness .lead-col { border-right: 1px dashed var(--rule); }
+  .witness .col-h {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .witness .col-h::before { content:""; width: 7px; height: 7px; }
+  .witness .lead-col .col-h { color: var(--info); }
+  .witness .lead-col .col-h::before { background: var(--info); }
+  .witness .ver-col .col-h { color: var(--ok); }
+  .witness .ver-col .col-h::before { background: var(--ok); }
+  .witness p { font-size: 14.5px; margin-bottom: 0; }
+  @media (max-width: 560px){
+    .witness { grid-template-columns: 1fr; }
+    .witness .lead-col { border-right: 0; border-bottom: 1px dashed var(--rule); }
+  }
+
+  ul.plain { list-style: none; max-width: 68ch; margin-bottom: 14px; }
+  ul.plain li { padding: 5px 0 5px 20px; position: relative; font-size: 15px; }
+  ul.plain li::before {
+    content: ""; position: absolute; left: 0; top: 15px;
+    width: 9px; height: 1px; background: var(--ember);
+  }
+
+  /* Provenance chip */
+  .prov {
+    display: inline-block; font-family: var(--mono); font-size: 11.5px;
+    color: var(--muted); background: var(--surface);
+    border: 1px solid var(--line); border-left: 2px solid var(--ember);
+    border-radius: 2px; padding: 4px 10px; margin: 2px 6px 2px 0;
+  }
+  .prov b { color: var(--ember-text); font-weight: 500; }
+
+  footer {
+    margin-top: 68px; padding-top: 24px; border-top: 1px solid var(--rule);
+    font-size: 14px; color: var(--muted);
+  }
+  footer h4 { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em;
+    text-transform: uppercase; margin-bottom: 12px; color: var(--faint); }
+  footer ol { padding-left: 20px; max-width: 72ch; }
+  footer li { margin-bottom: 8px; }
+  sup { font-size: .7em; color: var(--blue-text); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<div class="bar">
+  <span><span class="mark">Techne</span> · Instruments · Module PRD Series</span>
+  <button class="mode-toggle" id="modeToggle" aria-label="Switch color mode">mode · dark</button>
+</div>
+
+<header class="doc">
+  <div class="kicker">HI-PRD-01 · The Harvest Instrument</div>
+  <h1>The Harvest Instrument</h1>
+  <p class="subtitle">Turning the spoken record of a gathering into the living memory of a body that can see itself. Product requirements and technical specification.</p>
+  <div class="doc-meta">
+    <div><span class="k">Document</span>HI-PRD-01 · v0.2</div>
+    <div><span class="k">Status</span><span class="badge info">draft · for ratification</span></div>
+    <div><span class="k">Repository</span>Techne-Co-op/harvest<br><span class="badge info">name staged · D1</span></div>
+    <div><span class="k">Depends on</span>techne.coop/commons<br>techne.coop/commons/build</div>
+    <div><span class="k">Steward</span><span class="badge role">Todd Youngblood</span></div>
+    <div><span class="k">Date</span>2026-08-17</div>
+  </div>
+</header>
+
+<!-- ============================================================ -->
+<section id="s0">
+  <div class="sec-label">Section 0</div>
+  <h2>Reading this document</h2>
+  <p>This document does two jobs in one binding. Sections 1 through 5 are the <strong>product requirements</strong>: what the instrument is, whom it serves, what it must do, and how it joins the Common Information System. Sections 6 through 9 are the <strong>technical specification</strong>: the data model, pipeline, interfaces, and delivery plan a builder needs. Section 10 records what this design deliberately gives up.</p>
+  <p>Typography follows the house convention: the document voice is serif, and <strong>the interface layer is monospace</strong> — wherever you see mono, you are looking at record structure, identifiers, or data. Condition is carried by the three earth states, always paired with a word, never by color alone. Decisions not yet made are marked <span class="badge info">staged</span> and gathered in Section 9; nothing staged should be treated as settled.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s1">
+  <div class="sec-label">Section 1</div>
+  <h2>Purpose</h2>
+  <p class="lede">People gather for days at a time — assemblies, founding processes, program seasons, festivals — and most of what is said evaporates. The Harvest Instrument accepts one input, a series of composed audio transcripts from an extended event, and builds from it a shared, explorable memory: what happened, what was promised, what was decided, what the gathering's own words mean, and who is carrying what forward.</p>
+  <p>Two commitments govern every requirement below. First, <strong>the instrument is a sense organ, not a mind.</strong> A gathered body is trying to see itself so it can steer deliberately — the cybernetic loop of watching, comparing, adjusting<sup>1</sup> — and the instrument only watches; the hands on the wheel stay human. Second, <strong>the harvest belongs to the harvesters.</strong> The record built from a community's speech is that community's property, held in its own Common Information System, never a vendor's data asset.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s2">
+  <div class="sec-label">Section 2</div>
+  <h2>The service</h2>
+  <p>The Harvest Instrument is offered as a <strong>service of the cooperative</strong> — an instrument the co-op operates on its own gatherings first, then provisions for others. Three service rings, adopted in order:</p>
+  <ul class="plain">
+    <li><strong>Ring one — the co-op's own commons.</strong> The instrument harvests Techne's own assemblies, board and member meetings, and program seasons, writing directly into the commons record at <code>techne.coop/commons</code>. The co-op is its own first client, and the instrument proves itself on the record its members already govern.</li>
+    <li><strong>Ring two — member organizations.</strong> Members and member organizations run harvests on their own gatherings, each writing to their own commons instance. The co-op provides the instrument, the schema, and stewardship practice; the member body owns its record.</li>
+    <li><strong>Ring three — client organizations.</strong> The instrument is provisioned for outside organizations as a paid service, with a standing contractual term: the client's harvest is exportable in full, in open formats, at any time. Revenue patronage follows the co-op's participation framework.</li>
+  </ul>
+  <div class="frame-note">
+    <span class="fn">Frame note</span>
+    The rings are an adoption sequence, not a hierarchy of importance. They exist because an instrument for community memory should be proven on the operator's own memory before it is sold — the cooperative equivalent of eating one's own cooking.
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s3">
+  <div class="sec-label">Section 3</div>
+  <h2>People and stories</h2>
+  <p>User stories align to the participant classes defined at <code>techne.coop/participation</code>, and follow the standing rule of the constellation family: <strong>a story is feature-complete only when it is actionable three ways</strong> — through the graphical interface, through natural-language input, and through hotkeys and forms.</p>
+
+  <div class="req"><div class="id">US-01</div><div class="body"><b>Guest.</b> As a guest attending a harvested gathering, I can see that recording and harvesting are happening, read the consent notice, and opt my voice out of extraction before or after the event.</div></div>
+  <div class="req"><div class="id">US-02</div><div class="body"><b>Participant.</b> As a participant, I can browse the windows of a harvest I took part in — find my own statements, follow any entry back to the exact transcript passage, and see which of my promises are open.</div></div>
+  <div class="req"><div class="id">US-03</div><div class="body"><b>Witness.</b> As a named witness, I can review extracted leads, attest or correct them, confirm or reject proposed identity merges, and mark promises fulfilled — each act recorded under my name.</div></div>
+  <div class="req"><div class="id">US-04</div><div class="body"><b>Steward.</b> As a harvest steward, I can compose an event (sessions, transcripts, witness roster), monitor intake, watch the attested-to-extracted ratio, and open the seasonal reading.</div></div>
+  <div class="req"><div class="id">US-05</div><div class="body"><b>Member body.</b> As the gathered body, we can hold a reading: review dense themes, dangling promises, and unresolved contradictions together, and carry ratified rule-statements into our standing orders.</div></div>
+  <div class="req"><div class="id">US-06</div><div class="body"><b>The person cared for.</b> As a person involved in a relational moment, I alone (with the others involved) decide whether it enters the tending record, and I write its words.</div></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s4">
+  <div class="sec-label">Section 4</div>
+  <h2>Functional requirements</h2>
+
+  <h3>4.1 Intake and the three layers</h3>
+  <div class="req"><div class="id">FR-01</div><div class="body">The instrument accepts composed audio transcripts (text with speaker labels and timestamps) attached to a named event and its sessions. Audio itself is out of scope; transcription happens upstream.</div></div>
+  <div class="req"><div class="id">FR-02</div><div class="body">Extraction interrogates each utterance with the seven questions — who, what, when, where, why, how, how much<sup>2</sup> — to identify agents, resources, and the event anchor, then sorts every extracted statement into one of three layers: <b>occurrence</b> (what happened), <b>commitment</b> (what was promised, with promise-to-fulfillment links), or <b>policy</b> (statements of rule: obligation, permission, condition). The layering follows the REA accounting model and its standardized descendants.<sup>3</sup></div></div>
+  <div class="req"><div class="id">FR-03</div><div class="body">Every extracted statement lands as one row in an <b>append-only logbook</b> — the fact table<sup>4</sup> — carrying speaker, session, time, layer, and a provenance link to the exact transcript span. Corrections are new rows; nothing is overwritten.</div></div>
+
+  <h3>4.2 The witness line</h3>
+  <p>The instrument's honesty rests on one hard rule, rendered here in the earth states that will carry it in the interface:</p>
+  <div class="witness">
+    <div class="lead-col">
+      <div class="col-h">Lead · in review — machine hand</div>
+      <p>Everything the extraction pipeline produces enters as a <em>lead</em>: statements, proposed identity merges, candidate fulfillment links, candidate rule amendments. Leads are visible, searchable, and marked in the review state. They are never the record.</p>
+    </div>
+    <div class="ver-col">
+      <div class="col-h">Attested · verified — human hand</div>
+      <p>A lead hardens into the community's record only through <em>attestation</em>: a named person witnessing it as faithful. Each attestation is itself an append-only row, so even the witnessing is auditable. Members monitoring their own commons is Ostrom's finding applied to memory.<sup>5</sup></p>
+    </div>
+  </div>
+  <div class="req"><div class="id">FR-04</div><div class="body">Machine-extracted material enters as lead, never as verified. No configuration may disable this rule.</div></div>
+  <div class="req"><div class="id">FR-05</div><div class="body">The instrument computes and displays <b>harvest completeness</b> as the ratio of attested to extracted rows, per event and per window. The number is allowed to remain imperfect; it is a reading, not a target.</div></div>
+
+  <h3>4.3 Windows on one memory</h3>
+  <p>Every artifact is a view over the logbook, not a separate store. The founding set, each with provenance to the row and the row to the tape:</p>
+  <table>
+    <tr><th>Window</th><th class="serif-cell">What it answers</th></tr>
+    <tr><td class="key">lexicon</td><td class="serif-cell">The gathering's own vocabulary — terms as this community used them, first use and contested meanings noted. Shares its namespace with the commons lexicon (Section 5).</td></tr>
+    <tr><td class="key">directory</td><td class="serif-cell">The agents — who was present, what each said, offered, asked, committed.</td></tr>
+    <tr><td class="key">registry</td><td class="serif-cell">The durable things named into existence — proposals, groups, projects, agreements, resources.</td></tr>
+    <tr><td class="key">ledger / journal</td><td class="serif-cell">The commitment layer as books — a chronological journal of promises and exchanges, and per-agent, per-resource ledgers derived from it.</td></tr>
+    <tr><td class="key">chart</td><td class="serif-cell">The knowledge graph — dense themes, contradiction lines without resolution, promises dangling toward the silent.</td></tr>
+    <tr><td class="key">standing orders</td><td class="serif-cell">The policy layer as a decision tree of adopted, deferred, and delegated rules. The tree routes questions to people; it never decides.</td></tr>
+  </table>
+  <div class="req"><div class="id">FR-06</div><div class="body">New windows (question map, tension log, follow-up docket) must be composable from the logbook without schema change.</div></div>
+
+  <h3>4.4 The tending record</h3>
+  <div class="req"><div class="id">FR-07</div><div class="body">A deliberately sparse register for relational moments — trust built, repair made — writable <b>only</b> by the people involved, in their own words. The instrument may offer a candidate; the people accept or decline, and author the entry. No machine-written entries, ever.</div></div>
+
+  <h3>4.5 The season</h3>
+  <div class="req"><div class="id">FR-08</div><div class="body">The instrument operates as a rhythm, not a job: <b>intake</b> while the gathering runs, <b>attestation</b> in the weeks after, and a <b>reading</b> — a structured collective review surface — before the next gathering, whose outcomes seed the next intake. Sense, orient, decide, act; sense again.</div></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s5">
+  <div class="sec-label">Section 5</div>
+  <h2>Interoperability with the Common Information System</h2>
+  <p>The Harvest Instrument is not a sibling system to the commons; it is an <strong>intake organ of it</strong>. The commons detailed at <code>techne.coop/commons</code>, and built in the open at <code>techne.coop/commons/build</code>, already defines the memory this instrument feeds: an REA base, a common lexicon, and the three-module state machine — fact table, knowledge graph, decision tree. Interoperability is therefore not an integration to be engineered later; it is the design's spine.</p>
+  <p>
+    <span class="prov"><b>commons</b> · techne.coop/commons</span>
+    <span class="prov"><b>build</b> · techne.coop/commons/build</span>
+    <span class="prov"><b>participation</b> · techne.coop/participation</span>
+  </p>
+  <div class="req"><div class="id">IX-01</div><div class="body"><b>One fact-row grammar.</b> Harvest logbook rows conform to the commons fact-table schema. A harvest row is a commons row with harvest-specific provenance columns (transcript span, session), so commons views consume harvest output natively.</div></div>
+  <div class="req"><div class="id">IX-02</div><div class="body"><b>One lexicon namespace.</b> The harvest lexicon window reads from and proposes to the commons lexicon. Event-local terms are drafts in the same namespace; member amendment of the lexicon follows the commons process, not a parallel one.</div></div>
+  <div class="req"><div class="id">IX-03</div><div class="body"><b>One directory.</b> Harvest agents resolve against the commons directory (members, participants, organizations). Unmatched speakers become provisional agents pending witness confirmation.</div></div>
+  <div class="req"><div class="id">IX-04</div><div class="body"><b>Append-only CRUA everywhere.</b> The instrument inherits the commons convention of Create, Read, Update, Archive with no destructive delete. Archival is a recorded act.</div></div>
+  <div class="req"><div class="id">IX-05</div><div class="body"><b>Ratified policy flows to the standing orders.</b> Rule-statements attested and then ratified in a reading are written to the commons decision tree through its own amendment interface, never by direct table write.</div></div>
+  <div class="req"><div class="id">IX-06</div><div class="body"><b>Build alignment.</b> The repository publishes to the commons build's wave-based milestone system, and this PRD lives in the module-PRD series form used across the build. Member-facing surfaces speak in the cooperative's language; addresses, table names, and packet marks stay in the build, per house rule.</div></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s6">
+  <div class="sec-label">Section 6</div>
+  <h2>Technical specification — data model</h2>
+  <p>Storage is the commons Postgres instance (Supabase). All tables are append-only by policy; row-level security scopes every table to its owning commons. Core tables, abridged to load-bearing columns:</p>
+  <table>
+    <tr><th>Table</th><th>Load-bearing columns</th><th class="serif-cell">Note</th></tr>
+    <tr><td class="key">events</td><td>id, name, season_id, steward_id</td><td class="serif-cell">One extended gathering.</td></tr>
+    <tr><td class="key">sessions</td><td>id, event_id, started_at, title</td><td class="serif-cell">One sitting within it.</td></tr>
+    <tr><td class="key">transcripts</td><td>id, session_id, source_uri, hash</td><td class="serif-cell">Composed transcript document; hash fixes provenance.</td></tr>
+    <tr><td class="key">spans</td><td>id, transcript_id, t_start, t_end, speaker_raw</td><td class="serif-cell">The exact passage a statement cites.</td></tr>
+    <tr><td class="key">statements</td><td>id, span_id, layer, agent_ids, resource_ids, verb, quantity, tense, status</td><td class="serif-cell">The logbook row. <code>layer</code> ∈ occurrence | commitment | policy; <code>status</code> ∈ lead | attested | superseded.</td></tr>
+    <tr><td class="key">fulfillments</td><td>id, promise_id, occurrence_id, status</td><td class="serif-cell">Promise-to-delivery link in the commitment layer.</td></tr>
+    <tr><td class="key">attestations</td><td>id, subject_id, witness_id, verdict, note</td><td class="serif-cell">The human hand. Also covers merges and fulfillments.</td></tr>
+    <tr><td class="key">agents_provisional</td><td>id, speaker_raw, resolved_agent_id</td><td class="serif-cell">Bridge to the commons directory (IX-03).</td></tr>
+    <tr><td class="key">terms_proposed</td><td>id, term, sense, first_span_id</td><td class="serif-cell">Lexicon drafts flowing to the commons namespace (IX-02).</td></tr>
+    <tr><td class="key">tending_entries</td><td>id, author_ids, consent_ids, body</td><td class="serif-cell">Human-authored only; enforced at the write path, not just the interface.</td></tr>
+    <tr><td class="key">readings</td><td>id, event_id, held_at, outcomes</td><td class="serif-cell">The seasonal review as its own recorded act.</td></tr>
+  </table>
+  <p>The chart (knowledge graph) and standing orders (decision tree) are <strong>derived structures</strong>, materialized from <code>statements</code> and <code>attestations</code> — never written directly, always rebuildable from the logbook. Role names follow the CIS v0.3 information model where they intersect it (patron_member, director, steward, applicant).</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s7">
+  <div class="sec-label">Section 7</div>
+  <h2>Technical specification — pipeline and interfaces</h2>
+  <h3>7.1 The pipeline</h3>
+<pre>transcript in
+  └─ 1 SEGMENT     split to spans; normalize speakers, timestamps
+  └─ 2 INTERROGATE seven questions per span → agents, resources,
+                   event anchor, quantity, tense
+  └─ 3 SORT        layer assignment: occurrence | commitment | policy
+  └─ 4 WRITE       append statements (status = lead), with span link
+  └─ 5 PROPOSE     candidate merges, fulfillments, term drafts,
+                   rule amendments — all as leads
+  └─ 6 WITNESS     human attestation via US-03 surfaces
+  └─ 7 MATERIALIZE rebuild chart + standing orders from attested rows</pre>
+  <p>Stages 2, 3, and 5 are performed by a language-model extraction service (the Anthropic API), invoked per span with the event's lexicon as context. Model output is schema-validated before write; anything failing validation is quarantined as a malformed lead, never silently repaired. Orchestration runs on the co-op's existing low-code layer, keeping each step separately visible and re-runnable — no stage may combine with another in a way that hides an intermediate result.</p>
+  <h3>7.2 Interfaces</h3>
+  <ul class="plain">
+    <li><strong>Read API</strong> — every window is a named, versioned query over the logbook, served as JSON and as flat CSV export. Ring-three clients receive full export by the same interface (Section 2).</li>
+    <li><strong>Write API</strong> — exactly three write paths: pipeline append (leads), attestation append (verdicts), tending append (human-authored, consent-checked). There is no fourth path.</li>
+    <li><strong>Surfaces</strong> — the witness desk (US-03), the steward console (US-04), and the reading room (US-05) stand inside the CIS shell (topbar, map, context strip) and follow the constellation family's interaction grammar: quiet sky (relations shown on selection only), release as one gesture, hotkey navigation A/D across views and W/S within, alongside full GUI and natural-language operation. Signed-out readers meet the standard gate: the map is for members.</li>
+    <li><strong>Layout and states</strong> — surfaces adopt the frame measure (<code>.wrap-frame</code>, 70rem cap, intrinsic <code>.frame-grid</code>, no viewport breakpoints), the v4 form anatomy with live status regions, skeleton loading, and absence sentences that name what a missing thing waits on.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s8">
+  <div class="sec-label">Section 8</div>
+  <h2>Non-functional requirements</h2>
+  <div class="req"><div class="id">NF-01</div><div class="body"><b>Consent before capture.</b> No transcript enters intake without the recorded consent of the gathering, and any speaker's opt-out (US-01) removes their spans from extraction and export.</div></div>
+  <div class="req"><div class="id">NF-02</div><div class="body"><b>Auditability end to end.</b> Every window entry resolves to statements, statements to spans, spans to a hashed transcript. A reader can walk from any claim back to the tape.</div></div>
+  <div class="req"><div class="id">NF-03</div><div class="body"><b>Ownership and exit.</b> Each commons instance holds its own data; full export in open formats is a standing capability, not a support request.</div></div>
+  <div class="req"><div class="id">NF-04</div><div class="body"><b>Honest speed.</b> The instrument optimizes for trustworthy memory, not turnaround. Interfaces display completeness (FR-05) rather than implying a finished record.</div></div>
+  <div class="req"><div class="id">NF-05</div><div class="body"><b>Accessibility and reach.</b> Surfaces meet the estate's floor: keyboard-complete with visible focus, condition never carried by color alone, reduced motion respected, readable at mobile widths, term hints and disclosures for gated complexity.</div></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s9">
+  <div class="sec-label">Section 9</div>
+  <h2>Delivery waves and staged decisions</h2>
+  <h3>Waves</h3>
+  <ul class="plain">
+    <li><strong>Wave one — the logbook and the witness desk.</strong> Intake, extraction to leads, attestation, completeness reading. Proven on one ring-one gathering.</li>
+    <li><strong>Wave two — the windows.</strong> Lexicon, directory, registry, ledger and journal as materialized views; commons directory and lexicon resolution live (IX-02, IX-03).</li>
+    <li><strong>Wave three — the chart and the standing orders.</strong> Derived graph and tree; ratification flow to the commons decision tree (IX-05).</li>
+    <li><strong>Wave four — the season.</strong> The reading room, seasonal rhythm, and the tending record. Ring-two provisioning opens.</li>
+  </ul>
+  <h3>Staged decisions</h3>
+  <table>
+    <tr><th>ID</th><th class="serif-cell">Decision held open for the member body</th></tr>
+    <tr><td class="key">D1</td><td class="serif-cell">Repository and instrument name. <code>harvest</code> is the working name; the naming belongs to the body, per house practice.</td></tr>
+    <tr><td class="key">D2</td><td class="serif-cell">Witness eligibility — which participant classes may attest, and whether attestation requires one witness or two.</td></tr>
+    <tr><td class="key">D3</td><td class="serif-cell">Retention of raw transcripts after extraction and attestation — kept indefinitely, kept for a season, or destroyed on the gathering's instruction.</td></tr>
+    <tr><td class="key">D4</td><td class="serif-cell">Ring-three commercial terms and their patronage treatment under the participation framework.</td></tr>
+    <tr><td class="key">D5</td><td class="serif-cell">Whether the tending record is per-event or one continuous register across seasons.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section id="s10">
+  <div class="sec-label">Section 10</div>
+  <h2>What this design gives up</h2>
+  <p class="prose">Binding the instrument to the Common Information System trades portability for coherence: it cannot be adopted as a standalone product without the commons schema underneath it, and that is accepted. The witness line means harvests will always look — and be — incomplete, and a buyer wanting turnkey meeting intelligence will find faster, more confident, and less trustworthy alternatives elsewhere; the slowness is the design. The economic grammar at the core sees what can be named, counted, and transferred; the tending record holds only what people choose to place in it by hand, and much of what a gathering produces will rightly never be recorded at all. The instrument is a logbook, a chart, and standing orders. It is never the gathering, and it is never the crew.</p>
+</section>
+
+<footer>
+  <h4>Sources</h4>
+  <ol>
+    <li>Norbert Wiener, <em>Cybernetics: or Control and Communication in the Animal and the Machine</em> (1948). Wiener drew the word from the Greek <em>kybernetes</em>, "steersman."</li>
+    <li>The seven questions extend the classical "Five Ws" of rhetoric and journalism — traceable to the Greek rhetorician Hermagoras, popularized by Kipling's "six honest serving-men" — with <em>how</em> and <em>how much</em>; the 5W2H form is common in quality-management practice.</li>
+    <li>William E. McCarthy, "The REA Accounting Model: A Generalized Framework for Accounting Systems in a Shared Data Environment," <em>The Accounting Review</em>, July 1982. The occurrence–commitment–policy layering developed in subsequent REA scholarship and was formalized in the ISO/IEC 15944-4 standard for open electronic business transactions.</li>
+    <li>Ralph Kimball and Margy Ross, <em>The Data Warehouse Toolkit</em>, 3rd ed. (Wiley, 2013) — the standard reference for the fact-table pattern: events in central rows, descriptive dimensions around them.</li>
+    <li>Elinor Ostrom, <em>Governing the Commons: The Evolution of Institutions for Collective Action</em> (1990). Among her design principles for long-lived commons: monitoring is carried out by the resource users themselves, accountable to one another.</li>
+  </ol>
+  <p style="margin-top:18px; font-family: var(--mono); font-size: 11.5px;">HI-PRD-01 v0.2 · Techne · Instruments · tokens bound to techne.coop/design-system v4, read 2026-08-17. In this standalone preview the mode toggle holds state in memory; on the estate it writes <code>localStorage('techne-mode')</code> per the reference.</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  var btn = document.getElementById('modeToggle');
+  var mq = window.matchMedia('(prefers-color-scheme: light)');
+  var explicit = null; // null = follow device
+  function current(){ return explicit || (mq.matches ? 'light' : 'dark'); }
+  function apply(){
+    var m = current();
+    document.documentElement.setAttribute('data-mode', m);
+    btn.textContent = 'mode · ' + m + (explicit ? '' : ' (device)');
+  }
+  btn.addEventListener('click', function(){
+    explicit = current() === 'dark' ? 'light' : 'dark';
+    apply();
+  });
+  mq.addEventListener('change', function(){ if(!explicit) apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>
